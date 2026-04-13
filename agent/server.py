@@ -73,6 +73,7 @@ from .middleware import (
     ModelFallbackMiddleware,
     PlanModeMiddleware,
     PullRequestCreationGuardMiddleware,
+    RepoMemoryToolMiddleware,
     SanitizeFireworksMessagesMiddleware,
     SanitizeThinkingBlocksMiddleware,
     SanitizeToolInputsMiddleware,
@@ -82,6 +83,7 @@ from .middleware import (
     ToolArtifactMiddleware,
     ToolErrorMiddleware,
     check_message_queue_before_model,
+    inject_repo_memory_before_model,
     notify_step_limit_reached,
     refresh_github_proxy_before_model,
     task_on_failure,
@@ -99,10 +101,12 @@ from .runtime.constants import (
     DEFAULT_LLM_MODEL_ID as DEFAULT_LLM_MODEL_ID,
 )
 from .runtime.execution import graph_loaded_for_execution
+from .repo_memory.runtime import RepoMemoryRuntime
 from .tools import (
     approve_plan,
     enter_plan_mode,
     fetch_url,
+    get_entity_history,
     http_request,
     jira_comment,
     jira_get_issue,
@@ -116,11 +120,13 @@ from .tools import (
     linear_search_issues,
     linear_update_issue,
     open_pull_request,
+    remember_repo_decision,
     recreate_sandbox,
     report_platform_issue,
     request_pr_review,
     save_plan,
     schedule_thread_wakeup,
+    search_similar_code,
     slack_add_reaction,
     slack_read_thread_messages,
     slack_start_new_thread,
@@ -882,6 +888,15 @@ async def get_agent(config: RunnableConfig) -> Pregel:
     """Get or create an agent with a sandbox for the given thread."""
     configurable = config.get("configurable") or {}
     thread_id = configurable.get("thread_id")
+    config.setdefault("metadata", {})
+    repo_config = as_json_object(configurable.get("repo"))
+    repo_full_name = (
+        f"{repo_config['owner']}/{repo_config['name']}"
+        if repo_config.get("owner") and repo_config.get("name")
+        else "unknown"
+    )
+    config["metadata"]["repo_full_name"] = repo_full_name
+    config["metadata"]["repo_memory_runtime"] = RepoMemoryRuntime(repo=repo_full_name)
 
     config["recursion_limit"] = DEFAULT_RECURSION_LIMIT
 
@@ -1053,6 +1068,7 @@ async def get_agent(config: RunnableConfig) -> Pregel:
         tools=[
             http_request,
             fetch_url,
+            get_entity_history,
             web_search,
             approve_plan,
             enter_plan_mode,
@@ -1069,10 +1085,12 @@ async def get_agent(config: RunnableConfig) -> Pregel:
             linear_search_issues,
             linear_update_issue,
             open_pull_request,
+            remember_repo_decision,
             request_pr_review,
             recreate_sandbox,
             report_platform_issue,
             schedule_thread_wakeup,
+            search_similar_code,
             slack_add_reaction,
             slack_read_thread_messages,
             slack_start_new_thread,
@@ -1118,8 +1136,10 @@ async def get_agent(config: RunnableConfig) -> Pregel:
                 ),
                 ToolArtifactMiddleware(),
                 PullRequestCreationGuardMiddleware(),
+                RepoMemoryToolMiddleware(),
                 refresh_github_proxy_before_model,
                 check_message_queue_before_model,
+                inject_repo_memory_before_model,
                 SlackAssistantStatusMiddleware(),
                 TimeoutWrapupMiddleware(),
                 notify_step_limit_reached,

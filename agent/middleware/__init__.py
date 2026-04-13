@@ -13,6 +13,7 @@ _MIDDLEWARE_MODULES = {
     "PrepareRunState": ".prepare_run",
     "BasePrepareRunMiddleware": ".prepare_run",
     "PullRequestCreationGuardMiddleware": ".pr_creation_guard",
+    "RepoMemoryToolMiddleware": "agent.repo_memory.middleware",
     "refresh_github_proxy_before_model": ".refresh_github_proxy",
     "SlackAssistantStatusMiddleware": ".refresh_slack_status",
     "RepairOrphanedToolCallsMiddleware": ".repair_orphaned_tool_calls",
@@ -27,6 +28,7 @@ _MIDDLEWARE_MODULES = {
     "TimeoutWrapupMiddleware": ".timeout_wrapup",
     "ToolArtifactMiddleware": ".tool_artifact",
     "ToolErrorMiddleware": ".tool_error_handler",
+    "inject_repo_memory_before_model": "agent.repo_memory.middleware",
     "WorkflowPushGuardMiddleware": ".workflow_push_guard",
 }
 
@@ -38,6 +40,7 @@ __all__ = [
     "PlanModeMiddleware",
     "PrepareRunState",
     "PullRequestCreationGuardMiddleware",
+    "RepoMemoryToolMiddleware",
     "RepairOrphanedToolCallsMiddleware",
     "SanitizeFireworksMessagesMiddleware",
     "SanitizeThinkingBlocksMiddleware",
@@ -51,6 +54,7 @@ __all__ = [
     "SlackAssistantStatusMiddleware",
     "check_message_queue_before_model",
     "ensure_no_empty_msg",
+    "inject_repo_memory_before_model",
     "notify_step_limit_reached",
     "refresh_github_proxy_before_model",
     "settle_review_check_on_exit",
@@ -67,6 +71,10 @@ if TYPE_CHECKING:
     from .notify_step_limit import notify_step_limit_reached
     from .plan_mode import PlanModeMiddleware
     from .pr_creation_guard import PullRequestCreationGuardMiddleware
+    from agent.repo_memory.middleware import (
+        RepoMemoryToolMiddleware,
+        inject_repo_memory_before_model,
+    )
     from .prepare_run import BasePrepareRunMiddleware, PrepareRunState
     from .refresh_github_proxy import refresh_github_proxy_before_model
     from .refresh_slack_status import SlackAssistantStatusMiddleware

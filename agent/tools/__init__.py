@@ -8,6 +8,7 @@ _TOOL_MODULES = {
     "enter_plan_mode": ".enter_plan_mode",
     "fetch_review_diff": ".fetch_review_diff",
     "fetch_url": ".fetch_url",
+    "get_entity_history": ".get_entity_history",
     "http_request": ".http_request",
     "jira_comment": ".jira_comment",
     "jira_get_issue": ".jira_get_issue",
@@ -25,6 +26,7 @@ _TOOL_MODULES = {
     "open_pull_request": ".open_pull_request",
     "publish_review": ".publish_review",
     "read_repo_file": ".read_repo_file",
+    "remember_repo_decision": ".remember_repo_decision",
     "recreate_sandbox": ".recreate_sandbox",
     "report_platform_issue": ".report_platform_issue",
     "request_pr_review": ".request_pr_review",
@@ -33,6 +35,7 @@ _TOOL_MODULES = {
     "save_plan": ".save_plan",
     "schedule_thread_wakeup": ".schedule_thread_wakeup",
     "search_repo_code": ".search_repo_code",
+    "search_similar_code": ".search_similar_code",
     "slack_add_reaction": ".slack_add_reaction",
     "slack_read_thread_messages": ".slack_read_thread_messages",
     "slack_start_new_thread": ".slack_start_new_thread",
@@ -47,6 +50,7 @@ __all__ = [
     "enter_plan_mode",
     "fetch_review_diff",
     "fetch_url",
+    "get_entity_history",
     "http_request",
     "jira_comment",
     "jira_get_issue",
@@ -64,6 +68,7 @@ __all__ = [
     "open_pull_request",
     "publish_review",
     "read_repo_file",
+    "remember_repo_decision",
     "recreate_sandbox",
     "report_platform_issue",
     "request_pr_review",
@@ -72,6 +77,7 @@ __all__ = [
     "save_plan",
     "schedule_thread_wakeup",
     "search_repo_code",
+    "search_similar_code",
     "slack_add_reaction",
     "slack_read_thread_messages",
     "slack_start_new_thread",
@@ -86,6 +92,7 @@ if TYPE_CHECKING:
     from .enter_plan_mode import enter_plan_mode
     from .fetch_review_diff import fetch_review_diff
     from .fetch_url import fetch_url
+    from .get_entity_history import get_entity_history
     from .http_request import http_request
     from .jira_comment import jira_comment
     from .jira_get_issue import jira_get_issue
@@ -103,6 +110,7 @@ if TYPE_CHECKING:
     from .open_pull_request import open_pull_request
     from .publish_review import publish_review
     from .read_repo_file import read_repo_file
+    from .remember_repo_decision import remember_repo_decision
     from .recreate_sandbox import recreate_sandbox
     from .reply_to_finding_thread import reply_to_finding_thread
     from .report_platform_issue import report_platform_issue
@@ -111,6 +119,7 @@ if TYPE_CHECKING:
     from .save_plan import save_plan
     from .schedule_thread_wakeup import schedule_thread_wakeup
     from .search_repo_code import search_repo_code
+    from .search_similar_code import search_similar_code
     from .slack_add_reaction import slack_add_reaction
     from .slack_read_thread_messages import slack_read_thread_messages
     from .slack_start_new_thread import slack_start_new_thread
