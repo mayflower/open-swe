@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 SandboxFactory = Callable[..., Any]
 
 SANDBOX_FACTORIES: dict[str, tuple[str, str]] = {
+    "agent_sandbox": ("agent.integrations.agent_sandbox", "create_agent_sandbox"),
     "langsmith": ("agent.integrations.langsmith", "create_langsmith_sandbox"),
     "daytona": ("agent.integrations.daytona", "create_daytona_sandbox"),
     "modal": ("agent.integrations.modal", "create_modal_sandbox"),
@@ -39,7 +40,8 @@ async def create_sandbox(
     """Create or reconnect to a sandbox using the configured provider.
 
     The provider is selected via the SANDBOX_TYPE environment variable.
-    Supported values: langsmith (default), daytona, modal, runloop, e2b, local.
+    Supported values: agent_sandbox, langsmith (default), daytona, modal, runloop,
+    e2b, local.
 
     The langsmith provider provisions natively async; the other providers wrap
     sync SDKs and are bridged onto the event loop with ``asyncio.to_thread``.

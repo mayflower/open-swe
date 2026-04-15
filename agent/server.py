@@ -144,6 +144,7 @@ from .utils.model import (
     provider_model_kwargs,
 )
 from .utils.sandbox import create_sandbox
+from .utils.sandbox_github_auth import configure_github_network_access
 from .utils.sandbox_paths import aresolve_sandbox_work_dir
 from .utils.sandbox_state import (
     SANDBOX_BACKENDS,
@@ -266,7 +267,7 @@ async def _create_sandbox_with_proxy(
     github_proxy_repositories: Sequence[str] | None = None,
     repo: dict[str, str] | None = None,
 ) -> SandboxBackendProtocol:
-    """Create a new sandbox with GitHub proxy auth configured."""
+    """Create a new sandbox with GitHub network auth configured."""
     snapshot_id = await _resolve_snapshot_id_for_repo(repo)
     sandbox_backend = await create_sandbox(snapshot_id=snapshot_id)
 
@@ -285,6 +286,13 @@ async def _create_sandbox_with_proxy(
             repositories=github_proxy_repositories,
             permissions=permissions,
         )
+    elif sandbox_type == "agent_sandbox":
+        token, _, _ = await _resolve_proxy_token(github_proxy_token)
+        if not token:
+            msg = "Cannot configure GitHub access: installation token is unavailable"
+            logger.error(msg)
+            raise ValueError(msg)
+        await asyncio.to_thread(configure_github_network_access, sandbox_backend, token)
 
     return sandbox_backend
 
@@ -296,19 +304,24 @@ async def _refresh_github_proxy(
     thread_id: str | None = None,
     github_proxy_repositories: Sequence[str] | None = None,
 ) -> None:
-    """Refresh GitHub proxy credentials for reused LangSmith sandboxes."""
-    if os.getenv("SANDBOX_TYPE", "langsmith") != "langsmith":
+    """Refresh GitHub credentials for reused sandboxes."""
+    sandbox_type = os.getenv("SANDBOX_TYPE", "langsmith")
+    if sandbox_type not in {"langsmith", "agent_sandbox"}:
         return
 
     token, expires_at, permissions = await _resolve_proxy_token(github_proxy_token)
     if not token:
         logger.warning(
-            "Skipping GitHub proxy refresh for sandbox %s: installation token unavailable",
+            "Skipping GitHub credential refresh for sandbox %s: installation token unavailable",
             sandbox_backend.id,
         )
         return
 
     current_backend = unwrap_sandbox_backend(sandbox_backend)
+    if sandbox_type == "agent_sandbox":
+        await asyncio.to_thread(configure_github_network_access, current_backend, token)
+        return
+
     await _start_langsmith_sandbox_if_needed(current_backend)
     await _configure_github_proxy(current_backend.id, token)
     record_proxy_token_expiry(

@@ -71,6 +71,31 @@ Set the `SANDBOX_TYPE` environment variable to switch providers. Each provider h
 
 For `langsmith`, sandboxes default to the same LangSmith credentials as tracing. To run sandboxes against a **different** LangSmith workspace, set `SANDBOX_LANGSMITH_API_KEY` (falls back to `LANGSMITH_API_KEY` / `LANGSMITH_API_KEY_PROD`) and optionally `SANDBOX_LANGSMITH_ENDPOINT` (falls back to `LANGSMITH_ENDPOINT`). These apply to sandbox create/connect/delete, the GitHub proxy config, and repo snapshot builds — the `DEFAULT_SANDBOX_SNAPSHOT_ID` must exist in whichever workspace these credentials point at.
 
+### Using `agent_sandbox`
+
+Open SWE can create or reconnect to sandboxes managed by the `agent_sandbox`
+stack. Configure the provider with:
+
+```bash
+SANDBOX_TYPE="agent_sandbox"
+AGENT_SANDBOX_TEMPLATE_NAME="open-swe"
+AGENT_SANDBOX_NAMESPACE="open-swe"
+AGENT_SANDBOX_CONNECTION_MODE="tunnel"
+```
+
+Connection mode may be `tunnel`, `gateway`, or `direct`. Gateway mode also
+requires `AGENT_SANDBOX_GATEWAY_NAME` and `AGENT_SANDBOX_GATEWAY_NAMESPACE`;
+direct mode requires `AGENT_SANDBOX_API_URL`.
+
+Optional settings include `AGENT_SANDBOX_ROOT_DIR` (default `/app`),
+`AGENT_SANDBOX_READY_TIMEOUT` (default `180`),
+`AGENT_SANDBOX_SHUTDOWN_AFTER_SECONDS`, and
+`AGENT_SANDBOX_DEFAULT_TIMEOUT_SECONDS` (default `300`).
+
+Open SWE stores namespace-qualified sandbox IDs in thread metadata and refreshes
+short-lived GitHub App credentials in the sandbox-local credential cache on
+creation and reconnection.
+
 ### Adding a new sandbox provider
 
 1. **Create an integration file** at `agent/integrations/my_provider.py` with a factory function matching this signature:

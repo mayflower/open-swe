@@ -1,7 +1,7 @@
 
 # Installation Guide
 
-This guide walks you through setting up Open SWE end-to-end: local development, GitHub App creation, LangSmith configuration, webhooks, the web dashboard, and production deployment.
+This guide walks you through setting up Open SWE end-to-end: local development, GitHub App creation, LangSmith configuration, sandbox provider selection, webhooks, the web dashboard, and production deployment.
 
 Open SWE has two runnable pieces:
 
@@ -26,6 +26,75 @@ cd open-swe
 uv venv
 source .venv/bin/activate
 uv sync --all-extras
+```
+
+### Optional: use `agent_sandbox` instead of LangSmith sandboxes
+
+If you want Open SWE to use the `agent_sandbox` provider, set:
+
+```bash
+export SANDBOX_TYPE="agent_sandbox"
+export AGENT_SANDBOX_TEMPLATE_NAME="open-swe"
+export AGENT_SANDBOX_NAMESPACE="open-swe"
+```
+
+Optional knobs:
+
+```bash
+export AGENT_SANDBOX_ROOT_DIR="/app"
+export AGENT_SANDBOX_CONNECTION_MODE="tunnel"   # tunnel | gateway | direct
+export AGENT_SANDBOX_READY_TIMEOUT="180"
+export AGENT_SANDBOX_SHUTDOWN_AFTER_SECONDS="900"
+export AGENT_SANDBOX_DEFAULT_TIMEOUT_SECONDS="300"
+export AGENT_SANDBOX_GATEWAY_NAME="sandbox-gateway"
+export AGENT_SANDBOX_GATEWAY_NAMESPACE="sandbox-system"
+export AGENT_SANDBOX_API_URL="https://agent-sandbox.example.internal"
+```
+
+Open SWE still owns sandbox lifecycle in this mode. It creates or reconnects raw sandboxes and then wraps them with `AgentSandboxBackend.from_existing(...)`; it intentionally does not hand lifecycle over to an upstream adapter factory or managed `from_template()` flow.
+
+Ready-to-paste examples:
+
+`tunnel`
+
+```bash
+export SANDBOX_TYPE="agent_sandbox"
+export AGENT_SANDBOX_TEMPLATE_NAME="open-swe"
+export AGENT_SANDBOX_NAMESPACE="open-swe"
+export AGENT_SANDBOX_CONNECTION_MODE="tunnel"
+export AGENT_SANDBOX_ROOT_DIR="/app"
+export AGENT_SANDBOX_READY_TIMEOUT="180"
+export AGENT_SANDBOX_SHUTDOWN_AFTER_SECONDS="900"
+export AGENT_SANDBOX_DEFAULT_TIMEOUT_SECONDS="300"
+```
+
+`gateway`
+
+```bash
+export SANDBOX_TYPE="agent_sandbox"
+export AGENT_SANDBOX_TEMPLATE_NAME="open-swe"
+export AGENT_SANDBOX_NAMESPACE="open-swe"
+export AGENT_SANDBOX_CONNECTION_MODE="gateway"
+export AGENT_SANDBOX_GATEWAY_NAME="sandbox-gateway"
+export AGENT_SANDBOX_GATEWAY_NAMESPACE="sandbox-system"
+export AGENT_SANDBOX_ROOT_DIR="/app"
+export AGENT_SANDBOX_READY_TIMEOUT="180"
+export AGENT_SANDBOX_SHUTDOWN_AFTER_SECONDS="900"
+export AGENT_SANDBOX_DEFAULT_TIMEOUT_SECONDS="300"
+```
+
+`direct`
+
+```bash
+export SANDBOX_TYPE="agent_sandbox"
+export AGENT_SANDBOX_TEMPLATE_NAME="open-swe"
+export AGENT_SANDBOX_NAMESPACE="open-swe"
+export AGENT_SANDBOX_CONNECTION_MODE="direct"
+export AGENT_SANDBOX_API_URL="https://agent-sandbox.example.internal"
+export AGENT_SANDBOX_ROOT_DIR="/app"
+export AGENT_SANDBOX_READY_TIMEOUT="180"
+export AGENT_SANDBOX_SHUTDOWN_AFTER_SECONDS="900"
+export AGENT_SANDBOX_DEFAULT_TIMEOUT_SECONDS="300"
 ```
 
 ## 2. Start ngrok
@@ -128,6 +197,8 @@ Open SWE uses [LangSmith](https://smith.langchain.com/) for:
 - **Tracing**: all agent runs are logged for debugging and observability
 - **Sandboxes**: each task runs in an isolated LangSmith cloud sandbox
 
+If you set `SANDBOX_TYPE=agent_sandbox`, LangSmith remains the tracing layer while sandbox execution moves to the `agent_sandbox` provider.
+
 ### 4a. Get your API key, project and tenant IDs
 
 1. Create a [LangSmith account](https://smith.langchain.com/) if you don't have one
@@ -223,6 +294,8 @@ REPO_SNAPSHOT_BASE_IMAGE="<your-docker-hub>/<name-of-your-image>"
 `DEFAULT_SANDBOX_SNAPSHOT_ID` is required when `SANDBOX_TYPE=langsmith`. The server validates this at startup and refuses to boot if it's missing. The snapshot should include the GitHub CLI from `Dockerfile.sandbox`; Open SWE authenticates `git` and `gh` through the LangSmith sandbox proxy using runtime-minted GitHub App installation tokens, not deployment-stored GitHub access tokens.
 
 `REPO_SNAPSHOT_BASE_IMAGE` should point at the same published Open SWE sandbox image you used to create the default snapshot (for example, the image built from `./Dockerfile.sandbox`). The admin **Repository Snapshots** page uses it as the `FROM` line when generating per-repo Dockerfile templates. If it is not set, template generation is intentionally disabled so admins do not accidentally build repo-scoped snapshots from a bare image that lacks Open SWE's required tools (`git`, `gh`, `sfw`, language runtimes, and proxy assumptions).
+
+When `SANDBOX_TYPE=agent_sandbox`, GitHub network access is refreshed inside the sandbox with short-lived GitHub App installation tokens before `git fetch` and `git push`. Plan your outbound network policy accordingly.
 
 ## 5. Set up triggers
 
