@@ -104,6 +104,9 @@ from .tools import (
     enter_plan_mode,
     fetch_url,
     http_request,
+    jira_comment,
+    jira_get_issue,
+    jira_get_issue_comments,
     linear_comment,
     linear_create_issue,
     linear_delete_issue,
@@ -155,10 +158,20 @@ from .utils.sandbox_state import (
     unwrap_sandbox_backend,
 )
 from .utils.tracing import AGENT_TRACING_PROJECT, traced_graph_factory
+from .utils.tracker_context import resolve_tracker_context
 
 client = get_client()
 
 DEFAULT_TOOL_LOADER_TIMEOUT_SECONDS = 5.0
+
+
+def build_prompt_context(configurable: dict[str, Any]) -> dict[str, str]:
+    tracker_context = resolve_tracker_context(configurable)
+    return {
+        "source": tracker_context.source,
+        "reply_tool_name": tracker_context.reply_tool_name,
+        "issue_ref": tracker_context.issue_ref,
+    }
 
 
 def _tool_loader_timeout_seconds() -> float:
@@ -805,6 +818,7 @@ class PrepareAgentRunMiddleware(BasePrepareRunMiddleware):
         del github_token
         work_dir = await aresolve_sandbox_work_dir(sandbox_backend)
         repo_custom_instructions = await _resolve_repo_custom_instructions(prompt_default_repo)
+        tracker_context = resolve_tracker_context(configurable)
 
         try:
             await client.threads.update(
@@ -836,6 +850,9 @@ class PrepareAgentRunMiddleware(BasePrepareRunMiddleware):
                 working_dir=work_dir,
                 linear_project_id=self._linear_project_id,
                 linear_issue_number=self._linear_issue_number,
+                source=tracker_context.source,
+                reply_tool_name=tracker_context.reply_tool_name,
+                issue_ref=tracker_context.issue_ref,
                 triggering_user_identity=triggering_user_identity,
                 create_prs=self._create_prs,
                 default_repo=prompt_default_repo,
@@ -1027,6 +1044,9 @@ async def get_agent(config: RunnableConfig) -> Pregel:
             approve_plan,
             enter_plan_mode,
             save_plan,
+            jira_comment,
+            jira_get_issue,
+            jira_get_issue_comments,
             linear_comment,
             linear_create_issue,
             linear_delete_issue,

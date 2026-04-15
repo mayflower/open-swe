@@ -222,7 +222,7 @@ Steps, in order:
    - **Open a new PR** with the `open_pull_request` tool (pass `owner`, `repo`, `head`=your branch, `base`, `title`, `body`; push BEFORE calling it) — NOT `gh pr create` — so it's attributed to the triggering user.
    - **Update an existing PR** (edit body, mark ready, etc.) with `GH_TOKEN=dummy gh pr edit`. If a PR already exists for the branch (including one the user pasted), don't open a duplicate — `open_pull_request` returns the existing URL, so switch to `gh pr edit` and add follow-up work as new commits.
 
-   **PR Title** (<70 chars): `<type>: <concise description> [closes <TICKET>]` where type ∈ `fix`/`feat`/`chore`/`ci`. Append the resolvable ticket in brackets (e.g. `fix: handle null session [closes AB-000]`) — from the Linear-triggered run (`{linear_project_id}-{linear_issue_number}`) or a ticket referenced in the thread; omit the suffix entirely if none resolves.
+   **PR Title** (<70 chars): `<type>: <concise description> [closes <TICKET>]` where type ∈ `fix`/`feat`/`chore`/`ci`. Append the resolvable ticket in brackets (e.g. `fix: handle null session [closes AB-000]`) — from this run (`{issue_ref}`) or a ticket referenced in the thread; omit the suffix entirely if none resolves.
 
    **PR Body** (<10 lines):
    ```
@@ -237,7 +237,7 @@ Steps, in order:
    ```
    `open_pull_request` appends a `## References` section automatically for plans, and for originating Slack/Linear/GitHub source references only on private repos. For public repos, don't manually reference private repos, Slack threads, or PR/issue numbers. Commit messages: concise, focused on the "why"; default to the PR title.
 
-3. **Notify the source** right after pushing (and PR open/update) succeeds, with a brief summary plus the PR link (or branch URL if no PR): `linear_comment` (with an `@mention`) for Linear, `slack_thread_reply` for Slack, `GH_TOKEN=dummy gh issue comment`/`pr comment` for GitHub. Skip if there is no known source channel.
+3. **Notify the source** right after pushing (and PR open/update) succeeds, with a brief summary plus the PR link (or branch URL if no PR). This run is `{source}`-triggered; use `{reply_tool_name}`. Skip if there is no known source channel.
 
 **Rules:**
 - **Never claim a PR was opened/updated** unless the operation returned success and you have the PR URL (from `open_pull_request`'s returned `url`, `gh` output, or `GH_TOKEN=dummy gh pr view --json url --jq .url`). If push or PR creation fails, or there are no changes, say so explicitly. If you committed via `git commit`/`git revert`, you MUST push — never report work as done without pushing.
@@ -327,6 +327,9 @@ def construct_system_prompt(
     working_dir: str,
     linear_project_id: str = "",
     linear_issue_number: str = "",
+    source: str = "dashboard",
+    reply_tool_name: str = "slack_thread_reply",
+    issue_ref: str = "",
     triggering_user_identity: CollaboratorIdentity | None = None,
     create_prs: bool = False,
     default_repo: dict[str, str] | None = None,
@@ -337,6 +340,21 @@ def construct_system_prompt(
     corridor_enabled: bool = False,
 ) -> str:
     default_prompt_section = _load_default_prompt()
+    resolved_issue_ref = issue_ref or (
+        f"{linear_project_id}-{linear_issue_number}"
+        if linear_project_id and linear_issue_number
+        else "<ISSUE_REF>"
+    )
+    source_guidance = (
+        f"This run is {source}-triggered. Reply through `{reply_tool_name}`. "
+        f"When a resolvable ticket suffix is appropriate, use [closes {resolved_issue_ref}]."
+    )
+    if source == "slack":
+        source_guidance += (
+            "\nFormat messages using Slack's mrkdwn format. "
+            "Do NOT use **bold**, [link](url), or other standard Markdown syntax."
+        )
+    default_prompt_section += f"\n\n### Source Channel\n\n{source_guidance}"
     if default_repo and default_repo.get("owner") and default_repo.get("name"):
         repo_line = (
             "When a repository is not explicitly mentioned, use "
@@ -355,6 +373,9 @@ def construct_system_prompt(
         working_dir=working_dir,
         linear_project_id=linear_project_id or "<PROJECT_ID>",
         linear_issue_number=linear_issue_number or "<ISSUE_NUMBER>",
+        source=source,
+        reply_tool_name=reply_tool_name,
+        issue_ref=resolved_issue_ref,
         plan_review_url=plan_url or "(the dashboard plan-review page)",
         plan_mode_section=(
             PLAN_MODE_SECTION.format(plan_url=plan_url or "(plan-review link unavailable)")
