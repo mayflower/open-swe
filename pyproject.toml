@@ -33,6 +33,7 @@ dependencies = [
     "stagehand>=3.21.0",
     "websockets>=15.0.1",
     "asyncpg>=0.30.0",
+    "openai>=2.29.0",
 ]
 
 [project.scripts]
