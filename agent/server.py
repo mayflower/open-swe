@@ -101,7 +101,7 @@ from .runtime.constants import (
     DEFAULT_LLM_MODEL_ID as DEFAULT_LLM_MODEL_ID,
 )
 from .runtime.execution import graph_loaded_for_execution
-from .repo_memory.runtime import RepoMemoryRuntime
+from .repo_memory.runtime import bind_runtime_context, get_or_create_repo_memory_runtime
 from .tools import (
     approve_plan,
     enter_plan_mode,
@@ -810,6 +810,15 @@ class PrepareAgentRunMiddleware(BasePrepareRunMiddleware):
             raise
         del github_token
         work_dir = await aresolve_sandbox_work_dir(sandbox_backend)
+        repo_memory_runtime = (self._config or {}).get("metadata", {}).get(
+            "repo_memory_runtime"
+        )
+        if repo_memory_runtime is not None:
+            bind_runtime_context(
+                repo_memory_runtime,
+                sandbox_backend=sandbox_backend,
+                work_dir=work_dir,
+            )
         repo_custom_instructions = await _resolve_repo_custom_instructions(prompt_default_repo)
 
         try:
@@ -866,7 +875,7 @@ async def get_agent(config: RunnableConfig) -> Pregel:
         else "unknown"
     )
     config["metadata"]["repo_full_name"] = repo_full_name
-    config["metadata"]["repo_memory_runtime"] = RepoMemoryRuntime(repo=repo_full_name)
+    config["metadata"]["repo_memory_runtime"] = get_or_create_repo_memory_runtime(repo_full_name)
 
     config["recursion_limit"] = DEFAULT_RECURSION_LIMIT
 
