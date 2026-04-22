@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from agent.webhooks import common as webhook_common
+
+os.environ.setdefault("REPO_MEMORY_ALLOW_IN_MEMORY", "true")
 
 
 @pytest.fixture(autouse=True)
