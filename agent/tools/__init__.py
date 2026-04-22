@@ -35,6 +35,7 @@ _TOOL_MODULES = {
     "save_plan": ".save_plan",
     "schedule_thread_wakeup": ".schedule_thread_wakeup",
     "search_repo_code": ".search_repo_code",
+    "search_repo_memory": ".search_repo_memory",
     "search_similar_code": ".search_similar_code",
     "slack_add_reaction": ".slack_add_reaction",
     "slack_read_thread_messages": ".slack_read_thread_messages",
@@ -77,6 +78,7 @@ __all__ = [
     "save_plan",
     "schedule_thread_wakeup",
     "search_repo_code",
+    "search_repo_memory",
     "search_similar_code",
     "slack_add_reaction",
     "slack_read_thread_messages",
@@ -119,6 +121,7 @@ if TYPE_CHECKING:
     from .save_plan import save_plan
     from .schedule_thread_wakeup import schedule_thread_wakeup
     from .search_repo_code import search_repo_code
+    from .search_repo_memory import search_repo_memory
     from .search_similar_code import search_similar_code
     from .slack_add_reaction import slack_add_reaction
     from .slack_read_thread_messages import slack_read_thread_messages
