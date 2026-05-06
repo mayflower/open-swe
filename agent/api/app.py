@@ -26,6 +26,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        from ..repo_memory.persistence import notifier as repo_memory_notifier
+        from ..repo_memory.persistence import pool as repo_memory_pool
+
+        repo_memory_notifier.shutdown()
+        repo_memory_pool.close_all_pools()
         await close_cached_models()
 
 
