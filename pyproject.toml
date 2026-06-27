@@ -20,6 +20,7 @@ dependencies = [
     "langgraph-cli[inmem]>=0.4.24",
     "langsmith>=0.8.3",
     "langchain-openai>=1.2.1",
+    "langchain-openrouter>=0.2.4",
     "langchain-daytona>=0.0.5",
     "langchain-modal>=0.0.3",
     "langchain-runloop>=0.0.4",

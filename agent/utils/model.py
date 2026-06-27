@@ -41,11 +41,37 @@ def make_model(model_id: str, **kwargs: Unpack[ModelKwargs]):
     model_kwargs: dict[str, object] = kwargs.copy()
     model_kwargs.setdefault("max_retries", DEFAULT_MAX_RETRIES)
 
+    if model_id.startswith("openrouter:"):
+        return _make_openrouter_model(model_id, model_kwargs)
+
     if model_id.startswith("openai:"):
         model_kwargs["base_url"] = OPENAI_RESPONSES_WS_BASE_URL
         model_kwargs["use_responses_api"] = True
 
     return init_chat_model(model=model_id, **model_kwargs)
+
+
+def _make_openrouter_model(model_id: str, model_kwargs: dict[str, object]):
+    # OpenRouter is an OpenAI-compatible chat-completions gateway; it does not
+    # implement OpenAI's Responses WebSocket API, so it must not take the openai:
+    # base_url / use_responses_api path above. The slug after the prefix is the
+    # OpenRouter model id, e.g. "openrouter:z-ai/glm-5.2". Reads OPENROUTER_API_KEY
+    # (and optional OPENROUTER_BASE_URL).
+    import os
+
+    from langchain_openrouter import ChatOpenRouter
+
+    slug = model_id.split(":", 1)[1]
+    allowed = {"temperature", "max_tokens", "max_retries"}
+    filtered = {
+        key: value
+        for key, value in model_kwargs.items()
+        if key in allowed and value is not None
+    }
+    base_url = os.environ.get("OPENROUTER_BASE_URL", "").strip()
+    if base_url:
+        filtered["openrouter_api_base"] = base_url
+    return ChatOpenRouter(model=slug, **filtered)
 
 
 def fallback_model_id_for(primary_model_id: str) -> str | None:
