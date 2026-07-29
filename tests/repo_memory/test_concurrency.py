@@ -534,15 +534,17 @@ def test_lifespan_invokes_shutdown_hooks() -> None:
 
     from fastapi.testclient import TestClient
 
-    from agent import webapp as webapp_mod
+    from agent.api import app as app_mod
+    from agent.repo_memory.persistence import notifier as repo_memory_notifier
+    from agent.repo_memory.persistence import pool as repo_memory_pool
     from agent.utils import sandbox as sandbox_utils
 
     with (
-        _patch.object(webapp_mod.repo_memory_notifier, "shutdown") as notif_shutdown,
-        _patch.object(webapp_mod.repo_memory_pool, "close_all_pools") as pool_close,
+        _patch.object(repo_memory_notifier, "shutdown") as notif_shutdown,
+        _patch.object(repo_memory_pool, "close_all_pools") as pool_close,
         _patch.object(sandbox_utils, "validate_sandbox_startup_config"),
     ):
-        with TestClient(webapp_mod.app):
+        with TestClient(app_mod.app):
             pass
     notif_shutdown.assert_called_once()
     pool_close.assert_called_once()
