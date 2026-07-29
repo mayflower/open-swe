@@ -21,6 +21,8 @@ from .github_token import (
     github_token_principal,
 )
 from .http import DEFAULT_HTTP_TIMEOUT
+from .jira import comment_on_jira_issue
+from .jira_adf import text_to_adf
 from .linear import comment_on_linear_issue
 from .slack import post_slack_thread_reply
 from .user_messages import WARNING_ICON, warning
@@ -81,6 +83,8 @@ def _retry_instruction(source: str) -> str:
 def _source_account_label(source: str) -> str:
     if source == "slack":
         return "Slack"
+    if source == "jira":
+        return "Jira"
     return "Linear"
 
 
@@ -255,6 +259,17 @@ async def leave_failure_comment(
                 source,
             )
             await comment_on_linear_issue(issue_id, message)
+        return
+    if source == "jira":
+        jira_issue = configurable.get("jira_issue", {})
+        issue_key = jira_issue.get("key") if isinstance(jira_issue, dict) else None
+        if issue_key:
+            logger.info(
+                "Posting auth failure comment to Jira issue %s (source=%s)",
+                issue_key,
+                source,
+            )
+            await comment_on_jira_issue(issue_key, text_to_adf(message))
         return
     if source == "slack":
         slack_thread = configurable.get("slack_thread", {})
