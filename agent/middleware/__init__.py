@@ -63,6 +63,11 @@ __all__ = [
 ]
 
 if TYPE_CHECKING:
+    from agent.repo_memory.middleware import (
+        RepoMemoryToolMiddleware,
+        inject_repo_memory_before_model,
+    )
+
     from .check_message_queue import check_message_queue_before_model
     from .ensure_no_empty_msg import ensure_no_empty_msg
     from .exclude_tools import ExcludeToolsMiddleware
@@ -71,10 +76,6 @@ if TYPE_CHECKING:
     from .notify_step_limit import notify_step_limit_reached
     from .plan_mode import PlanModeMiddleware
     from .pr_creation_guard import PullRequestCreationGuardMiddleware
-    from agent.repo_memory.middleware import (
-        RepoMemoryToolMiddleware,
-        inject_repo_memory_before_model,
-    )
     from .prepare_run import BasePrepareRunMiddleware, PrepareRunState
     from .refresh_github_proxy import refresh_github_proxy_before_model
     from .refresh_slack_status import SlackAssistantStatusMiddleware

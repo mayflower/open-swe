@@ -837,9 +837,7 @@ class PrepareAgentRunMiddleware(BasePrepareRunMiddleware):
             raise
         del github_token
         work_dir = await aresolve_sandbox_work_dir(sandbox_backend)
-        repo_memory_runtime = (self._config or {}).get("metadata", {}).get(
-            "repo_memory_runtime"
-        )
+        repo_memory_runtime = (self._config or {}).get("metadata", {}).get("repo_memory_runtime")
         if repo_memory_runtime is not None:
             bind_runtime_context(
                 repo_memory_runtime,
