@@ -104,13 +104,18 @@ def _install_existing_provider_import_stubs(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setitem(sys.modules, "deepagents.backends", deepagents_backends)
 
     deepagents_protocol = types.ModuleType("deepagents.backends.protocol")
+    deepagents_protocol.ExecuteResponse = object
     deepagents_protocol.SandboxBackendProtocol = object
     monkeypatch.setitem(sys.modules, "deepagents.backends.protocol", deepagents_protocol)
 
     langsmith_sandbox = types.ModuleType("langsmith.sandbox")
+    langsmith_sandbox.AsyncSandboxClient = object
+    langsmith_sandbox.CommandTimeoutError = RuntimeError
+    langsmith_sandbox.SandboxConnectionError = RuntimeError
     langsmith_sandbox.SandboxClient = object
-    langsmith_sandbox.SandboxTemplate = object
     langsmith_sandbox.SandboxClientError = RuntimeError
+    langsmith_sandbox.SandboxServerReloadError = RuntimeError
+    langsmith_sandbox.SandboxTemplate = object
     monkeypatch.setitem(sys.modules, "langsmith.sandbox", langsmith_sandbox)
 
     daytona_module = types.ModuleType("daytona")
