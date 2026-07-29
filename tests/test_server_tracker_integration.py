@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import importlib
 
-from agent.webapp import build_linear_run_configurable
-
 
 def _import_server():
     return importlib.import_module("agent.server")
@@ -59,14 +57,16 @@ def test_build_prompt_context_is_driven_by_tracker_block() -> None:
 
 
 def test_build_linear_run_configurable_includes_generic_tracker_block() -> None:
+    from agent.webhooks.linear import build_linear_run_configurable
+
     configurable = build_linear_run_configurable(
         {"owner": "langchain-ai", "name": "open-swe"},
-        "issue-123",
-        "Fix flaky test",
-        "https://linear.app/example/issue/ABC-123",
-        "ABC-123",
-        "Ada Lovelace",
-        "ada@example.com",
+        issue_id="issue-123",
+        title="Fix flaky test",
+        issue_url="https://linear.app/example/issue/ABC-123",
+        identifier="ABC-123",
+        user_name="Ada Lovelace",
+        user_email="ada@example.com",
     )
 
     assert configurable["source"] == "linear"

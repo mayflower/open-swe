@@ -182,6 +182,13 @@ def build_prompt_context(configurable: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def get_tools_for_source(source: str) -> list[Any]:
+    """Return tracker tools that operate on the triggering issue."""
+    if source == "jira":
+        return [jira_comment, jira_get_issue, jira_get_issue_comments]
+    return [linear_comment, linear_get_issue, linear_get_issue_comments]
+
+
 def _tool_loader_timeout_seconds() -> float:
     raw_timeout = os.environ.get("TOOL_LOADER_TIMEOUT_SECONDS")
     if not raw_timeout:
@@ -1081,14 +1088,9 @@ async def get_agent(config: RunnableConfig) -> Pregel:
             approve_plan,
             enter_plan_mode,
             save_plan,
-            jira_comment,
-            jira_get_issue,
-            jira_get_issue_comments,
-            linear_comment,
+            *get_tools_for_source(str(configurable.get("source", ""))),
             linear_create_issue,
             linear_delete_issue,
-            linear_get_issue,
-            linear_get_issue_comments,
             linear_list_teams,
             linear_search_issues,
             linear_update_issue,
