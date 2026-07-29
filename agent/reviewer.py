@@ -88,6 +88,7 @@ from .review.trace_context import (
 )
 from .runtime import (
     DEFAULT_LLM_MAX_TOKENS,
+    DEFAULT_LLM_MODEL_ID,
     DEFAULT_RECURSION_LIMIT,
     MODEL_CALL_RECURSION_LIMIT,
     ensure_sandbox_for_thread,
@@ -1331,7 +1332,9 @@ async def get_reviewer_agent(config: RunnableConfig) -> Pregel:
 
     if thread_id is None or not graph_loaded_for_execution(config):
         logger.info("No thread_id or not for execution, returning reviewer agent without sandbox")
-        return create_deep_agent(system_prompt="", tools=[]).with_config(config)
+        return create_deep_agent(
+            model=DEFAULT_LLM_MODEL_ID, system_prompt="", tools=[]
+        ).with_config(config)
 
     configured_model_id = configurable.get("reviewer_model_id")
     configured_effort = configurable.get("reviewer_reasoning_effort")

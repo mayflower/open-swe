@@ -57,6 +57,7 @@ from .middleware import (
 from .middleware.prepare_run import PrepareRunState
 from .runtime import (
     DEFAULT_LLM_MAX_TOKENS,
+    DEFAULT_LLM_MODEL_ID,
     DEFAULT_RECURSION_LIMIT,
     graph_loaded_for_execution,
 )
@@ -220,7 +221,9 @@ async def get_chat_agent(config: RunnableConfig) -> Pregel:
     thread_id = configurable.get("thread_id")
 
     if thread_id is None or not graph_loaded_for_execution(config):
-        return create_deep_agent(system_prompt="", tools=[]).with_config(config)
+        return create_deep_agent(
+            model=DEFAULT_LLM_MODEL_ID, system_prompt="", tools=[]
+        ).with_config(config)
 
     model_id, effort = await _resolve_chat_model(configurable)
     model_id, effort = gate_fable_model(

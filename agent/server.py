@@ -918,6 +918,7 @@ async def get_agent(config: RunnableConfig) -> Pregel:
     if thread_id is None or not graph_loaded_for_execution(config):
         logger.info("No thread_id or not for execution, returning agent without sandbox")
         return create_deep_agent(
+            model=DEFAULT_LLM_MODEL_ID,
             system_prompt="",
             tools=[],
         ).with_config(config)
