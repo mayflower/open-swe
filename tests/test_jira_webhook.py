@@ -9,12 +9,15 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from agent import webapp
+from agent.api.app import app
 from agent.utils.repo import extract_repo_from_text
-from agent.webapp import (
+from agent.webhooks import jira, jira_routes
+from agent.webhooks.jira import (
     generate_thread_id_from_jira_issue,
-    get_repo_config_from_jira_project_mapping,
     normalize_jira_comment_body,
+)
+from agent.webhooks.jira_routes import (
+    get_repo_config_from_jira_project_mapping,
     verify_jira_signature,
 )
 
@@ -45,7 +48,7 @@ def test_verify_jira_signature_accepts_valid_hmac_sha256() -> None:
 
 def test_explicit_repo_override_beats_project_mapping(monkeypatch) -> None:
     monkeypatch.setattr(
-        "agent.webapp.JIRA_PROJECT_TO_REPO",
+        "agent.webhooks.jira_routes.JIRA_PROJECT_TO_REPO",
         {"OPS": {"owner": "langchain-ai", "name": "open-swe"}},
     )
 
@@ -73,7 +76,7 @@ def test_explicit_repo_override_beats_project_mapping(monkeypatch) -> None:
 
 def test_project_mapping_fallback_works_without_explicit_repo(monkeypatch) -> None:
     monkeypatch.setattr(
-        "agent.webapp.JIRA_PROJECT_TO_REPO",
+        "agent.webhooks.jira_routes.JIRA_PROJECT_TO_REPO",
         {"OPS": {"owner": "langchain-ai", "name": "open-swe"}},
     )
 
@@ -160,7 +163,7 @@ async def test_jira_webhook_invalid_signature_is_rejected() -> None:
     mock_request.headers = {"X-Hub-Signature": "sha256=invalid"}
 
     with pytest.raises(HTTPException, match="Invalid Jira webhook signature"):
-        await webapp.jira_webhook(mock_request, AsyncMock())
+        await jira_routes.jira_webhook(mock_request, AsyncMock())
 
 
 @pytest.mark.asyncio
@@ -170,8 +173,8 @@ async def test_jira_webhook_ignores_non_comment_created_events() -> None:
     mock_request.body.return_value = body
     mock_request.headers = {"X-Hub-Signature": _sign_jira_body(body, "jira-secret")}
 
-    with patch.object(webapp, "JIRA_WEBHOOK_SECRET", "jira-secret"):
-        response = await webapp.jira_webhook(mock_request, AsyncMock())
+    with patch.dict("os.environ", {"JIRA_WEBHOOK_SECRET": "jira-secret"}):
+        response = await jira_routes.jira_webhook(mock_request, AsyncMock())
 
     assert response["status"] == "ignored"
 
@@ -184,8 +187,8 @@ async def test_jira_webhook_ignores_missing_openswe_mention() -> None:
     mock_request.body.return_value = body
     mock_request.headers = {"X-Hub-Signature": _sign_jira_body(body, "jira-secret")}
 
-    with patch.object(webapp, "JIRA_WEBHOOK_SECRET", "jira-secret"):
-        response = await webapp.jira_webhook(mock_request, AsyncMock())
+    with patch.dict("os.environ", {"JIRA_WEBHOOK_SECRET": "jira-secret"}):
+        response = await jira_routes.jira_webhook(mock_request, AsyncMock())
 
     assert response["status"] == "ignored"
 
@@ -199,10 +202,12 @@ async def test_jira_webhook_ignores_configured_bot_account() -> None:
     mock_request.headers = {"X-Hub-Signature": _sign_jira_body(body, "jira-secret")}
 
     with (
-        patch.object(webapp, "JIRA_WEBHOOK_SECRET", "jira-secret"),
-        patch.object(webapp, "JIRA_BOT_ACCOUNT_ID", "user-1"),
+        patch.dict(
+            "os.environ",
+            {"JIRA_WEBHOOK_SECRET": "jira-secret", "JIRA_BOT_ACCOUNT_ID": "user-1"},
+        ),
     ):
-        response = await webapp.jira_webhook(mock_request, AsyncMock())
+        response = await jira_routes.jira_webhook(mock_request, AsyncMock())
 
     assert response["status"] == "ignored"
 
@@ -217,20 +222,21 @@ async def test_jira_webhook_accepts_valid_comment_and_schedules_processing() -> 
     background_tasks = Mock()
 
     with (
-        patch.object(webapp, "JIRA_WEBHOOK_SECRET", "jira-secret"),
-        patch.object(webapp, "_is_repo_org_allowed", return_value=True),
+        patch.dict("os.environ", {"JIRA_WEBHOOK_SECRET": "jira-secret"}),
+        patch.object(jira_routes, "_repo_org_allowed", return_value=True),
+        patch.object(jira_routes.common, "_is_repo_allowed", return_value=True),
         patch.object(
-            webapp,
+            jira_routes,
             "JIRA_PROJECT_TO_REPO",
             {"OPS": {"owner": "langchain-ai", "name": "open-swe"}},
         ),
     ):
-        response = await webapp.jira_webhook(mock_request, background_tasks)
+        response = await jira_routes.jira_webhook(mock_request, background_tasks)
 
     assert response["status"] == "accepted"
     assert "custom-org/custom-repo" in response["message"]
     args = background_tasks.add_task.call_args[0]
-    assert args[0] is webapp.process_jira_issue
+    assert args[0] is jira.process_jira_issue
     assert args[1]["key"] == "OPS-42"
     assert args[1]["site"] == "https://example.atlassian.net"
     assert args[2] == {"owner": "custom-org", "name": "custom-repo"}
@@ -246,15 +252,16 @@ async def test_jira_webhook_uses_project_mapping_fallback() -> None:
     background_tasks = Mock()
 
     with (
-        patch.object(webapp, "JIRA_WEBHOOK_SECRET", "jira-secret"),
-        patch.object(webapp, "_is_repo_org_allowed", return_value=True),
+        patch.dict("os.environ", {"JIRA_WEBHOOK_SECRET": "jira-secret"}),
+        patch.object(jira_routes, "_repo_org_allowed", return_value=True),
+        patch.object(jira_routes.common, "_is_repo_allowed", return_value=True),
         patch.object(
-            webapp,
+            jira_routes,
             "JIRA_PROJECT_TO_REPO",
             {"OPS": {"owner": "langchain-ai", "name": "open-swe"}},
         ),
     ):
-        response = await webapp.jira_webhook(mock_request, background_tasks)
+        response = await jira_routes.jira_webhook(mock_request, background_tasks)
 
     assert response["status"] == "accepted"
     assert "langchain-ai/open-swe" in response["message"]
@@ -265,7 +272,7 @@ async def test_jira_webhook_uses_project_mapping_fallback() -> None:
 
 
 def test_jira_webhook_get_endpoint_returns_health_response() -> None:
-    client = TestClient(webapp.app)
+    client = TestClient(app)
     response = client.get("/webhooks/jira")
 
     assert response.status_code == 200

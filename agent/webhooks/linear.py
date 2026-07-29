@@ -12,6 +12,45 @@ from langchain_core.messages.content import create_text_block
 from . import common
 
 
+def build_linear_run_configurable(
+    repo_config: dict[str, str],
+    *,
+    issue_id: str,
+    title: str,
+    issue_url: str,
+    identifier: str,
+    user_name: str,
+    user_email: str | None,
+) -> dict[str, Any]:
+    linear_project_id, separator, linear_issue_number = identifier.partition("-")
+    if not separator:
+        linear_project_id = ""
+        linear_issue_number = ""
+    return {
+        "repo": repo_config,
+        "linear_issue": {
+            "id": issue_id,
+            "title": title,
+            "url": issue_url,
+            "identifier": identifier,
+            "linear_project_id": linear_project_id,
+            "linear_issue_number": linear_issue_number,
+            "triggering_user_name": user_name or "",
+        },
+        "tracker": {
+            "source": "linear",
+            "issue_id": issue_id,
+            "issue_ref": identifier,
+            "issue_title": title,
+            "issue_url": issue_url,
+            "reply_tool_name": "linear_comment",
+            "triggering_user_name": user_name or "",
+        },
+        "user_email": user_email,
+        "source": "linear",
+    }
+
+
 async def process_linear_issue(  # noqa: PLR0912, PLR0915
     issue_data: dict[str, Any], repo_config: dict[str, str]
 ) -> None:
@@ -201,27 +240,15 @@ async def process_linear_issue(  # noqa: PLR0912, PLR0915
                     content_blocks.append(cast(dict[str, Any], image_block))
         common.logger.info("Built %d content block(s) for prompt", len(content_blocks))
 
-    linear_project_id = ""
-    linear_issue_number = ""
-    if identifier and "-" in identifier:
-        parts = identifier.split("-", 1)
-        linear_project_id = parts[0]
-        linear_issue_number = parts[1]
-
-    configurable: dict[str, Any] = {
-        "repo": repo_config,
-        "linear_issue": {
-            "id": issue_id,
-            "title": title,
-            "url": full_issue.get("url", "") or issue_data.get("url", ""),
-            "identifier": identifier,
-            "linear_project_id": linear_project_id,
-            "linear_issue_number": linear_issue_number,
-            "triggering_user_name": user_name or "",
-        },
-        "user_email": user_email,
-        "source": "linear",
-    }
+    configurable = build_linear_run_configurable(
+        repo_config,
+        issue_id=issue_id,
+        title=title,
+        issue_url=full_issue.get("url", "") or issue_data.get("url", ""),
+        identifier=identifier,
+        user_name=user_name or "",
+        user_email=user_email,
+    )
     if mapped_login:
         configurable["github_login"] = mapped_login
     if image_model_override:

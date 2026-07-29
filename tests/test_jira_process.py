@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from unittest.mock import AsyncMock
 
-from agent import webapp
+from agent.webhooks import jira
 
 
 class _FakeRunsClient:
@@ -146,12 +147,13 @@ def test_process_jira_issue_creates_run_for_idle_thread(monkeypatch) -> None:
     async def fake_post_jira_trace_comment(issue_id_or_key: str, run_id: str) -> None:
         trace_calls.append({"issue": issue_id_or_key, "run_id": run_id})
 
-    monkeypatch.setattr(webapp, "get_jira_issue", fake_get_jira_issue)
-    monkeypatch.setattr(webapp, "dispatch_agent_run", fake_dispatch_agent_run)
-    monkeypatch.setattr(webapp, "post_jira_trace_comment", fake_post_jira_trace_comment)
+    monkeypatch.setattr(jira, "get_jira_issue", fake_get_jira_issue)
+    monkeypatch.setattr(jira.common, "dispatch_agent_run", fake_dispatch_agent_run)
+    monkeypatch.setattr(jira, "post_jira_trace_comment", fake_post_jira_trace_comment)
+    monkeypatch.setattr(jira.common, "upsert_agent_thread_owner_metadata", AsyncMock())
 
     asyncio.run(
-        webapp.process_jira_issue(_issue_data(), {"owner": "langchain-ai", "name": "open-swe"})
+        jira.process_jira_issue(_issue_data(), {"owner": "langchain-ai", "name": "open-swe"})
     )
 
     assert dispatched, "expected process_jira_issue to dispatch a run"
@@ -159,7 +161,7 @@ def test_process_jira_issue_creates_run_for_idle_thread(monkeypatch) -> None:
     configurable = dispatched_call["configurable"]
     prompt = dispatched_call["content"]
 
-    assert dispatched_call["thread_id"] == webapp.generate_thread_id_from_jira_issue(
+    assert dispatched_call["thread_id"] == jira.generate_thread_id_from_jira_issue(
         "example.atlassian.net", "10001"
     )
     assert dispatched_call["source"] == "jira"
@@ -196,12 +198,13 @@ def test_process_jira_issue_queues_followup_for_busy_thread(monkeypatch) -> None
     async def fake_post_jira_trace_comment(issue_id_or_key: str, run_id: str) -> None:
         trace_calls.append({"issue": issue_id_or_key, "run_id": run_id})
 
-    monkeypatch.setattr(webapp, "get_jira_issue", fake_get_jira_issue)
-    monkeypatch.setattr(webapp, "dispatch_agent_run", fake_dispatch_agent_run)
-    monkeypatch.setattr(webapp, "post_jira_trace_comment", fake_post_jira_trace_comment)
+    monkeypatch.setattr(jira, "get_jira_issue", fake_get_jira_issue)
+    monkeypatch.setattr(jira.common, "dispatch_agent_run", fake_dispatch_agent_run)
+    monkeypatch.setattr(jira, "post_jira_trace_comment", fake_post_jira_trace_comment)
+    monkeypatch.setattr(jira.common, "upsert_agent_thread_owner_metadata", AsyncMock())
 
     asyncio.run(
-        webapp.process_jira_issue(_issue_data(), {"owner": "langchain-ai", "name": "open-swe"})
+        jira.process_jira_issue(_issue_data(), {"owner": "langchain-ai", "name": "open-swe"})
     )
 
     assert dispatched
@@ -233,12 +236,13 @@ def test_process_jira_issue_keeps_user_email_when_present(monkeypatch) -> None:
     async def fake_post_jira_trace_comment(issue_id_or_key: str, run_id: str) -> None:
         return None
 
-    monkeypatch.setattr(webapp, "get_jira_issue", fake_get_jira_issue)
-    monkeypatch.setattr(webapp, "dispatch_agent_run", fake_dispatch_agent_run)
-    monkeypatch.setattr(webapp, "post_jira_trace_comment", fake_post_jira_trace_comment)
+    monkeypatch.setattr(jira, "get_jira_issue", fake_get_jira_issue)
+    monkeypatch.setattr(jira.common, "dispatch_agent_run", fake_dispatch_agent_run)
+    monkeypatch.setattr(jira, "post_jira_trace_comment", fake_post_jira_trace_comment)
+    monkeypatch.setattr(jira.common, "upsert_agent_thread_owner_metadata", AsyncMock())
 
     asyncio.run(
-        webapp.process_jira_issue(_issue_data(), {"owner": "langchain-ai", "name": "open-swe"})
+        jira.process_jira_issue(_issue_data(), {"owner": "langchain-ai", "name": "open-swe"})
     )
 
     assert dispatched[0]["user_email"] == "ada@example.com"
