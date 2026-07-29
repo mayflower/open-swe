@@ -44,6 +44,29 @@ def test_leave_failure_comment_posts_generic_token_free_slack_notice(
     assert "https://app.example.com/my-settings" in thread_called["message"]
 
 
+def test_leave_failure_comment_posts_to_jira_issue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    comments: list[tuple[str, dict]] = []
+
+    async def fake_comment_on_jira_issue(issue_key: str, body: dict) -> bool:
+        comments.append((issue_key, body))
+        return True
+
+    monkeypatch.setattr(auth, "comment_on_jira_issue", fake_comment_on_jira_issue)
+    monkeypatch.setattr(
+        auth,
+        "get_config",
+        lambda: {"configurable": {"jira_issue": {"key": "OPS-42"}}},
+    )
+
+    asyncio.run(auth.leave_failure_comment("jira", "Authenticate with GitHub"))
+
+    assert comments[0][0] == "OPS-42"
+    assert comments[0][1]["type"] == "doc"
+    assert "Authenticate with GitHub" in comments[0][1]["content"][0]["content"][0]["text"]
+
+
 def _slack_config(github_login: str | None = "mason-gh") -> dict:
     configurable: dict = {
         "source": "slack",

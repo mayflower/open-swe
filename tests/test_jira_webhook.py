@@ -223,7 +223,6 @@ async def test_jira_webhook_accepts_valid_comment_and_schedules_processing() -> 
 
     with (
         patch.dict("os.environ", {"JIRA_WEBHOOK_SECRET": "jira-secret"}),
-        patch.object(jira_routes, "_repo_org_allowed", return_value=True),
         patch.object(jira_routes.common, "_is_repo_allowed", return_value=True),
         patch.object(
             jira_routes,
@@ -253,8 +252,12 @@ async def test_jira_webhook_uses_project_mapping_fallback() -> None:
 
     with (
         patch.dict("os.environ", {"JIRA_WEBHOOK_SECRET": "jira-secret"}),
-        patch.object(jira_routes, "_repo_org_allowed", return_value=True),
         patch.object(jira_routes.common, "_is_repo_allowed", return_value=True),
+        patch.object(
+            jira_routes.common,
+            "resolve_login_from_email_async",
+            new=AsyncMock(return_value=None),
+        ),
         patch.object(
             jira_routes,
             "JIRA_PROJECT_TO_REPO",
@@ -268,6 +271,70 @@ async def test_jira_webhook_uses_project_mapping_fallback() -> None:
     assert background_tasks.add_task.call_args[0][2] == {
         "owner": "langchain-ai",
         "name": "open-swe",
+    }
+
+
+@pytest.mark.asyncio
+async def test_jira_webhook_prefers_profile_default_over_project_mapping() -> None:
+    payload = _jira_payload()
+    body = json.dumps(payload).encode()
+    request = AsyncMock()
+    request.body.return_value = body
+    request.headers = {"X-Hub-Signature": _sign_jira_body(body, "jira-secret")}
+    background_tasks = Mock()
+
+    with (
+        patch.dict("os.environ", {"JIRA_WEBHOOK_SECRET": "jira-secret"}),
+        patch.object(jira_routes.common, "_is_repo_allowed", return_value=True),
+        patch.object(
+            jira_routes.common,
+            "resolve_login_from_email_async",
+            new=AsyncMock(return_value="ada"),
+        ),
+        patch.object(
+            jira_routes.common,
+            "get_profile_default_repo",
+            new=AsyncMock(return_value={"owner": "profile-org", "name": "profile-repo"}),
+        ),
+        patch.object(
+            jira_routes,
+            "JIRA_PROJECT_TO_REPO",
+            {"OPS": {"owner": "mapped-org", "name": "mapped-repo"}},
+        ),
+    ):
+        response = await jira_routes.jira_webhook(request, background_tasks)
+
+    assert response["status"] == "accepted"
+    assert background_tasks.add_task.call_args[0][2] == {
+        "owner": "profile-org",
+        "name": "profile-repo",
+    }
+
+
+@pytest.mark.asyncio
+async def test_jira_webhook_honors_repository_specific_allowlist() -> None:
+    payload = _jira_payload("@openswe use repo:external-org/allowed-repo")
+    body = json.dumps(payload).encode()
+    request = AsyncMock()
+    request.body.return_value = body
+    request.headers = {"X-Hub-Signature": _sign_jira_body(body, "jira-secret")}
+    background_tasks = Mock()
+
+    with (
+        patch.dict("os.environ", {"JIRA_WEBHOOK_SECRET": "jira-secret"}),
+        patch.object(jira_routes.common, "ALLOWED_GITHUB_ORGS", frozenset({"internal-org"})),
+        patch.object(
+            jira_routes.common,
+            "ALLOWED_GITHUB_REPOS",
+            frozenset({"external-org/allowed-repo"}),
+        ),
+    ):
+        response = await jira_routes.jira_webhook(request, background_tasks)
+
+    assert response["status"] == "accepted"
+    assert background_tasks.add_task.call_args[0][2] == {
+        "owner": "external-org",
+        "name": "allowed-repo",
     }
 
 

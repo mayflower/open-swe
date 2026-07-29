@@ -37,12 +37,6 @@ def get_repo_config_from_jira_project_mapping(project_key: str) -> dict[str, str
     )
 
 
-def _repo_org_allowed(repo_config: dict[str, str]) -> bool:
-    if not common.ALLOWED_GITHUB_ORGS:
-        return True
-    return repo_config.get("owner", "").lower() in common.ALLOWED_GITHUB_ORGS
-
-
 @router.post("/webhooks/jira")
 async def jira_webhook(
     request: common.Request, background_tasks: common.BackgroundTasks
@@ -79,12 +73,24 @@ async def jira_webhook(
     project_key = str(project.get("key", ""))
     repo_config = common.extract_repo_from_text(
         comment_body, default_owner=common.DEFAULT_REPO_OWNER
-    ) or get_repo_config_from_jira_project_mapping(project_key)
+    )
+    if not repo_config:
+        author_email = author.get("emailAddress")
+        try:
+            profile_repo = await common.get_profile_default_repo(
+                await common.resolve_login_from_email_async(author_email)
+            )
+        except Exception:  # noqa: BLE001
+            common.logger.exception("Failed to apply dashboard default_repo for Jira user")
+            profile_repo = None
+        repo_config = profile_repo
+    if not repo_config:
+        repo_config = get_repo_config_from_jira_project_mapping(project_key)
     if not repo_config:
         repo_config = await common.get_team_default_repo() or {}
     if not repo_config:
         return {"status": "ignored", "reason": "No repository configured"}
-    if not _repo_org_allowed(repo_config) or not common._is_repo_allowed(repo_config):
+    if not common._is_repo_allowed(repo_config):
         return {"status": "ignored", "reason": "Repository not in allowlist"}
 
     issue_payload = dict(issue)
