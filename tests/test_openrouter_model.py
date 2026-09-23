@@ -38,9 +38,7 @@ def test_provider_model_kwargs_openrouter_is_minimal() -> None:
 
 @pytest.mark.parametrize("asynchronous", [False, True])
 @pytest.mark.parametrize("streaming", [False, True])
-def test_coding_model_does_not_retry_provider_failures(
-    monkeypatch, asynchronous, streaming
-):
+def test_coding_model_does_not_retry_provider_failures(monkeypatch, asynchronous, streaming):
     import asyncio
 
     import httpx

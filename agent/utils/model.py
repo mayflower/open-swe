@@ -63,9 +63,7 @@ def _make_openrouter_model(model_id: str, model_kwargs: dict[str, object]):
     slug = model_id.split(":", 1)[1]
     allowed = {"temperature", "max_tokens", "max_retries"}
     filtered = {
-        key: value
-        for key, value in model_kwargs.items()
-        if key in allowed and value is not None
+        key: value for key, value in model_kwargs.items() if key in allowed and value is not None
     }
     if not filtered.get("max_retries"):
         # max_retries=0 alone leaves the OpenRouter SDK default policy active.
