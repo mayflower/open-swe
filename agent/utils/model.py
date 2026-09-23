@@ -4,9 +4,8 @@ from langchain.chat_models import init_chat_model
 
 OPENAI_RESPONSES_WS_BASE_URL = "wss://api.openai.com/v1"
 
-# Anthropic SDK default is 2; a 529 burst can outlive that. Bump to give the
-# primary provider a fair chance before the fallback middleware kicks in.
-DEFAULT_MAX_RETRIES = 6
+# Retries belong to the caller's accounted execution budget.
+DEFAULT_MAX_RETRIES = 0
 
 DEFAULT_LLM_REASONING: "OpenAIReasoning" = {"effort": "medium"}
 
@@ -67,6 +66,13 @@ def _make_openrouter_model(model_id: str, model_kwargs: dict[str, object]):
         key: value
         for key, value in model_kwargs.items()
         if key in allowed and value is not None
+    }
+    if not filtered.get("max_retries"):
+        # max_retries=0 alone leaves the OpenRouter SDK default policy active.
+        filtered["model_kwargs"] = {"retries": None}
+    filtered["openrouter_provider"] = {
+        "allow_fallbacks": False,
+        "require_parameters": True,
     }
     base_url = os.environ.get("OPENROUTER_BASE_URL", "").strip()
     if base_url:
